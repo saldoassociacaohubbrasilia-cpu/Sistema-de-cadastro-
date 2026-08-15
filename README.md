@@ -1,0 +1,125 @@
+# sistema_cadastro
+
+Sistema único de cadastro para a Ludos: gera login, cadastra o aluno e já
+vincula à turma e ao gestor — tudo numa chamada de API. Substitui o fluxo
+manual antigo.
+
+## De onde veio cada parte
+
+| Script antigo (manual)              | Onde foi parar agora                                   |
+|--------------------------------------|-----------------------------------------------------------|
+| `criacao_logins.py`                    | `gerador_login.py` (mesmo algoritmo, agora reutilizável) |
+| `atribuicao_usuarios_plataforma.py`    | `cadastrar_turma.py` (via API, não gera mais planilha)   |
+| `atribuicao_gestores_turmas.py`        | `cadastrar_turma.py` (mesma chamada de criação)          |
+
+## Estrutura
+
+```
+sistema_cadastro/
+├── .env.example
+├── .gitignore
+├── requirements.txt
+├── config.py              # lê LUDOS_API_KEY / LUDOS_API_BASE_URL do .env
+├── exceptions.py          # LudosAPIError
+├── models.py              # PlayerCreateData
+├── client.py               # LudosAPIClient — 1 método por endpoint da API
+├── player_service.py       # PlayerService — CRUD + grupo_do_gestor()
+├── gerador_login.py         # geração/dedup de login (ex-criacao_logins.py)
+├── cadastrar_turma.py        # <<< SCRIPT QUE VOCÊ RODA
+└── tests/
+    └── test_player_service.py
+```
+
+## Como usar
+
+1. `pip install -r requirements.txt`
+2. Copie `.env.example` para `.env` e preencha `LUDOS_API_KEY` e `LUDOS_API_BASE_URL`
+3. Abra `cadastrar_turma.py` e edite o bloco `CONFIGURACAO EDITAVEL`:
+   `NOME_BASE`, `CODIGOS_POR_TURMA`, `GESTORES_POR_TURMA`
+4. Coloque a planilha bruta de alunos (`<NOME_BASE>.xlsx`) na mesma pasta
+5. Rode com `SOMENTE_SIMULAR = True` (padrão) e confira a amostra impressa
+6. Se estiver tudo certo, mude para `SOMENTE_SIMULAR = False` e rode de novo
+
+```
+python cadastrar_turma.py
+```
+
+O script sempre salva `<NOME_BASE>_com_logins.xlsx` (mesmo nome/formato de
+antes) como registro de auditoria — mesmo indo direto pra API.
+
+## Pontos de atenção
+
+- **`ENVIAR_EMAIL_NA_CRIACAO = False`** por padrão: como `EMAIL_PADRAO` é
+  uma caixa compartilhada entre todos os alunos, deixar `True` manda um
+  e-mail por aluno cadastrado pra essa mesma caixa.
+- **Vínculo de gestor via grupo (`GESTOR_xxx`)**: a documentação da API
+  que temos não tem endpoint dedicado de "assign manager" — o código do
+  grupo é sanitizado automaticamente (sem acento/pontuação), mesmo se
+  `GESTORES_POR_TURMA` usar e-mail. **Teste com 2-3 alunos e confira na
+  plataforma** se o vínculo aparece igual ao da importação manual antiga.
+- A API não tem "listar jogadores por grupo" — consultas tipo "todos os
+  alunos do gestor X" precisam ser resolvidas na sua base local.
+
+## Rodar os testes
+
+```
+pip install pytest
+pytest -v
+```
+
+## API + banco de dados (`app/`)
+
+Além do script `cadastrar_turma.py` (importação avulsa via planilha), o
+projeto agora tem uma segunda camada em `app/`: uma API assíncrona
+(FastAPI + SQLAlchemy + PostgreSQL) que mantém um cadastro persistente de
+**Usuários** (nunca "clientes"), vinculados a **Turma** e **Professor**, com
+suporte a **CVP**/**SEEDF**, e sincroniza esse cadastro com a Ludos Pro em
+lote — incluindo o fallback automático de vinculação quando o usuário já
+existe na Ludos.
+
+```
+app/
+├── core/config.py                       # Settings (DB + Ludos), via .env
+├── db/                                   # engine/sessão async, base declarativa, bootstrap de schema
+├── models/                               # Usuario, Turma, Professor, LogIntegracaoLudos (SQLAlchemy, UUID)
+├── schemas/                              # Pydantic dos models locais
+├── integrations/ludos/                   # client.py (httpx async), schemas.py (contrato da API), exceptions.py
+├── repositories/                         # acesso a dados (Protocol + implementação SQLAlchemy)
+├── services/usuario_integracao_service.py # orquestração: criar em lote + fallback de vínculo + log
+└── api/                                   # FastAPI: main.py, routers/usuarios.py
+```
+
+### Como rodar
+
+```
+pip install -r requirements.txt
+docker compose up -d          # sobe um PostgreSQL local
+cp .env.example .env          # preencha LUDOS_API_KEY, LUDOS_API_BASE_URL, DATABASE_URL
+python -m app.db.init_db      # cria as tabelas (uso em desenvolvimento; em produção prefira Alembic)
+uvicorn app.api.main:app --reload
+```
+
+- `POST /usuarios` cadastra um Usuário localmente (status `PENDENTE`).
+- `POST /usuarios/turmas/{turma_id}/sincronizar` envia à Ludos todos os
+  Usuários pendentes da turma: cria os novos e, para quem já existir na
+  Ludos (`idPlayer` negativo na resposta), vincula à turma nova via
+  `/player/add-player-group`, mapeando a resposta pelo campo `index`.
+- Toda chamada à Ludos (sucesso ou erro) é registrada em
+  `logs_integracao_ludos` (colunas `request_payload`/`response_payload`
+  em JSONB), incluindo retornos como `"group not found"` por item do lote.
+
+```
+pytest -v      # inclui tests/test_usuario_integracao_service.py (sem rede nem banco)
+```
+
+### Ponto de atenção sobre o `client.py` existente
+
+O `client.py`/`player_service.py` atuais (usados por `cadastrar_turma.py`)
+enviam o payload de vínculo a grupo como
+`{"users": [{"txLogin": ..., "txGroupCode": ...}]}`. Já o novo
+`app/integrations/ludos/client.py` segue literalmente o contrato descrito
+neste cadastro: um array de `{"login": ..., "groupCode": ...}` — **sem**
+envelope `"users"` e com nomes de campo diferentes. Os dois formatos não
+são intercambiáveis; antes de usar o fallback de vinculação em produção,
+confirme com a Ludos qual é o formato realmente aceito pelo endpoint e
+alinhe o que estiver desatualizado.
