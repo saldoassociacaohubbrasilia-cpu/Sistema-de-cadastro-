@@ -1,5 +1,7 @@
 requests>=2.31.0
 python-dotenv>=1.0.0
+pandas>=2.0.0
+openpyxl>=3.1.0
 
 # --- API (app/) -- FastAPI + SQLAlchemy + integração assíncrona com a Ludos ---
 fastapi>=0.115.0

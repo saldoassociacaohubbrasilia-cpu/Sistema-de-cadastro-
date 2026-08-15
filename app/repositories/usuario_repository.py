@@ -9,7 +9,7 @@ real sobre SQLAlchemy async.
 from __future__ import annotations
 
 import uuid
-from typing import Protocol
+from typing import Optional, Protocol
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,6 +21,8 @@ from app.models.usuario import Usuario
 
 class UsuarioRepositoryProtocol(Protocol):
     async def listar_pendentes_por_turma(self, turma_id: uuid.UUID) -> list[Usuario]: ...
+
+    async def obter_por_login(self, login: str) -> Optional[Usuario]: ...
 
     async def salvar_todos(self, usuarios: list[Usuario]) -> None: ...
 
@@ -44,6 +46,11 @@ class UsuarioRepository:
         )
         resultado = await self._session.execute(stmt)
         return list(resultado.scalars().all())
+
+    async def obter_por_login(self, login: str) -> Optional[Usuario]:
+        stmt = select(Usuario).where(Usuario.login == login)
+        resultado = await self._session.execute(stmt)
+        return resultado.scalar_one_or_none()
 
     async def salvar_todos(self, usuarios: list[Usuario]) -> None:
         self._session.add_all(usuarios)

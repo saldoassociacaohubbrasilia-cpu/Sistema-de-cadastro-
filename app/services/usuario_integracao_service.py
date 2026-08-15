@@ -77,12 +77,19 @@ class UsuarioIntegracaoService:
         self._usuarios_repo = usuario_repo
         self._logs_repo = log_repo
 
-    async def sincronizar(self, usuarios: list[Usuario]) -> ResultadoSincronizacao:
-        """Cadastra/vincula `usuarios` na Ludos e persiste o status resultante."""
+    async def sincronizar(self, usuarios: list[Usuario], *, enviar_email: bool = True) -> ResultadoSincronizacao:
+        """
+        Cadastra/vincula `usuarios` na Ludos e persiste o status resultante.
+
+        `enviar_email=False` é importante quando `Usuario.email` é uma caixa
+        compartilhada entre vários usuários (ex.: importação em lote por
+        planilha) -- deixar `True` nesse caso manda um e-mail por usuário
+        cadastrado para a mesma caixa.
+        """
         resultado = ResultadoSincronizacao(total=len(usuarios))
 
         for lote in _dividir_em_lotes(usuarios):
-            usuarios_para_vincular = await self._criar_lote(lote, resultado)
+            usuarios_para_vincular = await self._criar_lote(lote, resultado, enviar_email=enviar_email)
             if usuarios_para_vincular:
                 await self._vincular_fallback(usuarios_para_vincular, resultado)
 
@@ -94,8 +101,10 @@ class UsuarioIntegracaoService:
         return resultado
 
     # ------------------------------------------------------------------
-    async def _criar_lote(self, lote: list[Usuario], resultado: ResultadoSincronizacao) -> list[Usuario]:
-        payloads = [self._montar_payload_criacao(u) for u in lote]
+    async def _criar_lote(
+        self, lote: list[Usuario], resultado: ResultadoSincronizacao, *, enviar_email: bool
+    ) -> list[Usuario]:
+        payloads = [self._montar_payload_criacao(u, enviar_email=enviar_email) for u in lote]
         request_bruto = {"players": [p.model_dump() for p in payloads]}
 
         try:
@@ -262,12 +271,12 @@ class UsuarioIntegracaoService:
         resultado.usuarios_com_falha.extend(u.login for u in usuarios)
 
     @staticmethod
-    def _montar_payload_criacao(usuario: Usuario) -> LudosPlayerCreateRequest:
+    def _montar_payload_criacao(usuario: Usuario, *, enviar_email: bool) -> LudosPlayerCreateRequest:
         return LudosPlayerCreateRequest(
             txLogin=usuario.login,
             txEmail=usuario.email,
             txName=usuario.nome,
             txNickName=usuario.apelido,
             txGroupCode=[usuario.turma.codigo, usuario.contexto.value],
-            isSendEmail=True,
+            isSendEmail=enviar_email,
         )

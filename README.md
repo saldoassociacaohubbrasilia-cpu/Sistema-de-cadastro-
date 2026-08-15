@@ -89,6 +89,22 @@ app/
 └── api/                                   # FastAPI: main.py, routers/usuarios.py
 ```
 
+### Importação em lote por planilha (`importar_planilha.py`)
+
+Ponte entre o fluxo antigo (Excel) e o banco: lê a planilha, gera login
+(reaproveitando `gerador_login.py`), grava Professor/Turma/Usuario no
+Postgres de forma idempotente e só então sincroniza com a Ludos via
+`UsuarioIntegracaoService` — diferente do `cadastrar_turma.py`, que manda
+direto pra Ludos sem nenhum rastro local.
+
+Como a planilha não tem coluna de CVP/SEEDF, o contexto é fixo por
+execução (`CONTEXTO` no topo do arquivo) — rode uma vez por instituição
+se a mesma planilha misturar turmas dos dois tipos.
+
+```
+python importar_planilha.py     # com SOMENTE_SIMULAR=True (padrão): só grava no banco
+```
+
 ### Como rodar
 
 ```

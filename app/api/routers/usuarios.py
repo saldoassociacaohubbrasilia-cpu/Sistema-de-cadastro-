@@ -38,13 +38,15 @@ async def cadastrar_usuario(
 @router.post("/turmas/{turma_id}/sincronizar", response_model=ResultadoSincronizacao)
 async def sincronizar_turma_com_ludos(
     turma_id: uuid.UUID,
+    enviar_email: bool = True,
     session: AsyncSession = Depends(get_session),
     service: UsuarioIntegracaoService = Depends(get_usuario_integracao_service),
 ) -> ResultadoSincronizacao:
     """
     Envia à Ludos todos os Usuários PENDENTES da turma informada: cria os
     novos e, para quem já existir na Ludos, vincula à turma via fallback
-    (add-player-group).
+    (add-player-group). `enviar_email=False` evita mandar e-mail de boas-
+    vindas quando o e-mail cadastrado é uma caixa compartilhada.
     """
     usuarios = await UsuarioRepository(session).listar_pendentes_por_turma(turma_id)
     if not usuarios:
@@ -52,4 +54,4 @@ async def sincronizar_turma_com_ludos(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Nenhum usuário pendente de integração para esta turma.",
         )
-    return await service.sincronizar(usuarios)
+    return await service.sincronizar(usuarios, enviar_email=enviar_email)
