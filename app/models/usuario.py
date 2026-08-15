@@ -58,6 +58,10 @@ class Usuario(Base):
         server_default=StatusIntegracaoLudos.PENDENTE.value,
     )
     ultima_sincronizacao_em: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Preenchido quando /player/assign-players-manager vincula este usuário
+    # ao Professor com sucesso -- independente de `status_integracao`, que
+    # só reflete o estado de criação/vínculo à turma.
+    gestor_vinculado_em: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     atualizado_em: Mapped[datetime] = mapped_column(

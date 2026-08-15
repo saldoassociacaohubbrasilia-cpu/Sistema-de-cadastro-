@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr
 class ProfessorBase(BaseModel):
     nome: str
     email: EmailStr
+    login: str
 
 
 class ProfessorCreate(ProfessorBase):

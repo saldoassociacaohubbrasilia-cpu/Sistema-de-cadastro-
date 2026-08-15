@@ -30,12 +30,13 @@ class UsuarioRepository:
         self._session = session
 
     async def listar_pendentes_por_turma(self, turma_id: uuid.UUID) -> list[Usuario]:
-        # `turma` é carregada eagerly (selectinload) porque o service lê
-        # `usuario.turma.codigo` durante a sincronização -- numa sessão
-        # async, um lazy-load implícito ali levantaria MissingGreenlet.
+        # `turma` e `professor` são carregadas eagerly (selectinload) porque
+        # o service lê `usuario.turma.codigo` e `usuario.professor.login`
+        # durante a sincronização -- numa sessão async, um lazy-load
+        # implícito ali levantaria MissingGreenlet.
         stmt = (
             select(Usuario)
-            .options(selectinload(Usuario.turma))
+            .options(selectinload(Usuario.turma), selectinload(Usuario.professor))
             .where(
                 Usuario.turma_id == turma_id,
                 Usuario.status_integracao == StatusIntegracaoLudos.PENDENTE,

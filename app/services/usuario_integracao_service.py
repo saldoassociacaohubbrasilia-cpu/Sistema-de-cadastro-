@@ -28,6 +28,7 @@ tests/test_usuario_integracao_service.py).
 from __future__ import annotations
 
 import logging
+from collections import defaultdict
 from datetime import datetime, timezone
 
 from pydantic import BaseModel, Field
@@ -53,6 +54,8 @@ class ResultadoSincronizacao(BaseModel):
     ja_existentes_vinculados: int = 0
     falhas: int = 0
     usuarios_com_falha: list[str] = Field(default_factory=list)  # logins
+    gestores_vinculados: int = 0
+    falhas_vinculo_gestor: list[str] = Field(default_factory=list)  # logins
 
 
 def _agora_utc() -> datetime:
@@ -82,6 +85,8 @@ class UsuarioIntegracaoService:
             usuarios_para_vincular = await self._criar_lote(lote, resultado)
             if usuarios_para_vincular:
                 await self._vincular_fallback(usuarios_para_vincular, resultado)
+
+        await self._vincular_gestores(usuarios, resultado)
 
         if usuarios:
             await self._usuarios_repo.salvar_todos(usuarios)
@@ -138,11 +143,11 @@ class UsuarioIntegracaoService:
 
     # ------------------------------------------------------------------
     async def _vincular_fallback(self, usuarios: list[Usuario], resultado: ResultadoSincronizacao) -> None:
-        payloads = [LudosGroupLinkRequest(login=u.login, groupCode=u.turma.codigo) for u in usuarios]
+        payloads = [LudosGroupLinkRequest(txLogin=u.login, txGroupCode=u.turma.codigo) for u in usuarios]
         # Mapa index-do-request -> Usuario, para reconciliar a resposta pelo
         # campo `index` (não pela ordem em que ela chega).
         indice_para_usuario = dict(enumerate(usuarios))
-        request_bruto = [p.model_dump() for p in payloads]
+        request_bruto = {"users": [p.model_dump() for p in payloads]}
 
         try:
             resposta = await self._ludos.vincular_a_grupo(payloads)
@@ -190,6 +195,63 @@ class UsuarioIntegracaoService:
                         usuario.turma.codigo,
                         usuario.login,
                     )
+
+    # ------------------------------------------------------------------
+    async def _vincular_gestores(self, usuarios: list[Usuario], resultado: ResultadoSincronizacao) -> None:
+        """
+        Vincula à Ludos, via /player/assign-players-manager, o Professor de
+        cada usuário que foi criado ou já existia e ficou vinculado à turma
+        com sucesso. Agrupado por professor (um usuário pode, em tese, ter
+        um professor diferente do da própria turma) para minimizar chamadas.
+        """
+        elegiveis = [
+            u
+            for u in usuarios
+            if u.status_integracao in (StatusIntegracaoLudos.CRIADO, StatusIntegracaoLudos.JA_EXISTIA_VINCULADO)
+        ]
+        if not elegiveis:
+            return
+
+        por_professor: dict[str, list[Usuario]] = defaultdict(list)
+        for usuario in elegiveis:
+            por_professor[usuario.professor.login].append(usuario)
+
+        for manager_login, usuarios_do_professor in por_professor.items():
+            for sublote in _dividir_em_lotes(usuarios_do_professor):
+                await self._vincular_gestor_em_lote(manager_login, sublote, resultado)
+
+    async def _vincular_gestor_em_lote(
+        self, manager_login: str, usuarios: list[Usuario], resultado: ResultadoSincronizacao
+    ) -> None:
+        logins = [u.login for u in usuarios]
+        request_bruto = {"managerLogin": manager_login, "playerLogins": logins}
+
+        try:
+            await self._ludos.vincular_gestor(manager_login, logins)
+        except LudosAPIError as erro:
+            await self._logs_repo.registrar(
+                endpoint="/api3/player/assign-players-manager",
+                request_payload=request_bruto,
+                response_payload=erro.payload,
+                status_http=erro.status_code,
+                sucesso=False,
+            )
+            logger.error("Falha ao vincular gestor '%s' a %d usuário(s): %s", manager_login, len(logins), erro)
+            resultado.falhas_vinculo_gestor.extend(logins)
+            return
+
+        await self._logs_repo.registrar(
+            endpoint="/api3/player/assign-players-manager",
+            request_payload=request_bruto,
+            response_payload=None,
+            status_http=204,
+            sucesso=True,
+        )
+
+        agora = _agora_utc()
+        for usuario in usuarios:
+            usuario.gestor_vinculado_em = agora
+        resultado.gestores_vinculados += len(usuarios)
 
     # ------------------------------------------------------------------
     @staticmethod

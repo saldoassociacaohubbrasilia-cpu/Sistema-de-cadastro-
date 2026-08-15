@@ -27,6 +27,7 @@ from app.integrations.ludos.exceptions import LudosAPIError, LudosBatchLimitExce
 from app.integrations.ludos.schemas import (
     LudosGroupLinkRequest,
     LudosGroupLinkResult,
+    LudosManagerAssignRequest,
     LudosPlayerCreateRequest,
     LudosPlayerCreateResult,
 )
@@ -56,6 +57,8 @@ class LudosClientProtocol(Protocol):
     async def vincular_a_grupo(
         self, payloads: list[LudosGroupLinkRequest]
     ) -> LudosLoteResposta[LudosGroupLinkResult]: ...
+
+    async def vincular_gestor(self, manager_login: str, player_logins: list[str]) -> None: ...
 
 
 class LudosAPIClient:
@@ -138,10 +141,24 @@ class LudosAPIClient:
                 f"(recebido: {len(payloads)})."
             )
 
-        corpo = [p.model_dump() for p in payloads]
+        corpo = {"users": [p.model_dump() for p in payloads]}
         bruto = await self._post("/api3/player/add-player-group", corpo)
         resultados = [LudosGroupLinkResult.model_validate(item) for item in (bruto or [])]
         return LudosLoteResposta(resultados=resultados, bruto=bruto)
+
+    # ------------------------------------------------------------------
+    # POST /api3/player/assign-players-manager
+    # ------------------------------------------------------------------
+    async def vincular_gestor(self, manager_login: str, player_logins: list[str]) -> None:
+        """Associa um gestor (professor) a até 500 jogadores. Sucesso = 204 sem corpo."""
+        if len(player_logins) > TAMANHO_MAXIMO_LOTE:
+            raise LudosBatchLimitExceededError(
+                f"Lote de vínculo de gestor excede o máximo de {TAMANHO_MAXIMO_LOTE} jogadores "
+                f"(recebido: {len(player_logins)})."
+            )
+
+        corpo = LudosManagerAssignRequest(managerLogin=manager_login, playerLogins=player_logins).model_dump()
+        await self._post("/api3/player/assign-players-manager", corpo)
 
 
 def _corpo_seguro(resposta: httpx.Response) -> Any:

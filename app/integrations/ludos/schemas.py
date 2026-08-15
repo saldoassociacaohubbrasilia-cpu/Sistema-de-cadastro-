@@ -43,10 +43,23 @@ class LudosPlayerCreateResult(BaseModel):
 
 
 class LudosGroupLinkRequest(BaseModel):
-    """Um item do array enviado para POST /api3/player/add-player-group."""
+    """
+    Um item do array `users` enviado para POST /api3/player/add-player-group.
 
-    login: str
-    groupCode: str
+    Confirmado na documentação oficial (saldo.ludos.pro/doc): o corpo é
+    `{"users": [{"txLogin": ..., "txGroupCode": ...}]}` -- NÃO um array
+    solto de `{"login": ..., "groupCode": ...}`.
+    """
+
+    txLogin: str
+    txGroupCode: str
+
+
+class LudosManagerAssignRequest(BaseModel):
+    """Corpo de POST /api3/player/assign-players-manager (retorna 204, sem corpo, em caso de sucesso)."""
+
+    managerLogin: str
+    playerLogins: list[str]
 
 
 class LudosGroupLinkResult(BaseModel):

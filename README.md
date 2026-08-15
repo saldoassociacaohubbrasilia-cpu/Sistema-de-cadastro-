@@ -112,14 +112,36 @@ uvicorn app.api.main:app --reload
 pytest -v      # inclui tests/test_usuario_integracao_service.py (sem rede nem banco)
 ```
 
-### Ponto de atenção sobre o `client.py` existente
+### Contrato de `/player/add-player-group` (confirmado na documentação oficial)
 
-O `client.py`/`player_service.py` atuais (usados por `cadastrar_turma.py`)
-enviam o payload de vínculo a grupo como
-`{"users": [{"txLogin": ..., "txGroupCode": ...}]}`. Já o novo
-`app/integrations/ludos/client.py` segue literalmente o contrato descrito
-neste cadastro: um array de `{"login": ..., "groupCode": ...}` — **sem**
-envelope `"users"` e com nomes de campo diferentes. Os dois formatos não
-são intercambiáveis; antes de usar o fallback de vinculação em produção,
-confirme com a Ludos qual é o formato realmente aceito pelo endpoint e
-alinhe o que estiver desatualizado.
+O payload correto, confirmado em saldo.ludos.pro/doc, é
+`{"users": [{"txLogin": ..., "txGroupCode": ...}]}` — igual ao que o
+`client.py`/`player_service.py` antigos já usavam. O
+`app/integrations/ludos/client.py` foi ajustado para esse mesmo formato
+(a primeira versão dele usava um array solto de `{"login", "groupCode"}`,
+que estava incorreto).
+
+### `/player/assign-players-manager` — vínculo nativo de gestor
+
+A documentação também expõe `POST /player/assign-players-manager`
+(`{"managerLogin": ..., "playerLogins": [...]}`, resposta `204` sem corpo)
+— um jeito nativo da Ludos de vincular um gestor a jogadores, diferente do
+truque `GESTOR_xxx` como grupo usado no `player_service.py` antigo. Já
+está integrado: depois de criar/vincular os usuários à turma, o
+`UsuarioIntegracaoService` agrupa por `Professor.login` e chama esse
+endpoint para cada grupo, registrando o resultado em
+`logs_integracao_ludos` igual aos outros dois endpoints. Falha aqui não
+desfaz o status de criação do usuário — fica registrada separadamente em
+`ResultadoSincronizacao.falhas_vinculo_gestor` e `Usuario.gestor_vinculado_em`
+continua `null`.
+
+`POST /group/unassign-players-manager` também existe na documentação, mas
+seu contrato de request não foi confirmado ainda — não foi implementado
+para evitar repetir o erro do `/add-player-group` (chutar o formato sem
+checar a doc).
+
+**Atenção a quem já rodou `python -m app.db.init_db` antes desta mudança:**
+os models ganharam colunas novas (`professores.login`,
+`usuarios.gestor_vinculado_em`). Sem Alembic configurado, é preciso
+recriar as tabelas (`DROP TABLE`/`init_db.py` de novo) ou rodar
+`ALTER TABLE` manualmente para essas duas colunas.
