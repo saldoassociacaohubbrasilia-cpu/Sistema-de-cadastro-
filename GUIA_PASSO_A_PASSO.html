@@ -1,0 +1,521 @@
+<title>Caderno do Cadastro</title>
+<style>
+  :root {
+    --paper: #F4F6FB;
+    --paper-line: #DDE3F2;
+    --ink: #1B2438;
+    --ink-soft: #4B5773;
+    --ink-faint: #7B87A6;
+    --capa: #2F4FD1;
+    --capa-soft: #E7ECFC;
+    --marcador: #FFC94D;
+    --marcador-soft: #FFF6DF;
+    --borracha: #E15B4F;
+    --borracha-soft: #FDEAE8;
+    --sucesso: #2E9E5B;
+    --sucesso-soft: #E7F6ED;
+    --code-bg: #10182B;
+    --code-ink: #DCE6FF;
+    --card-bg: #FFFFFF;
+    --shadow: 0 1px 0 rgba(27, 36, 56, 0.06), 0 8px 24px -16px rgba(27, 36, 56, 0.25);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #10151F;
+      --paper-line: #232C40;
+      --ink: #E7ECF7;
+      --ink-soft: #AEB9D6;
+      --ink-faint: #7C87A8;
+      --capa: #8CA2FF;
+      --capa-soft: #1B2547;
+      --marcador: #FFD873;
+      --marcador-soft: #33290F;
+      --borracha: #FF8A7A;
+      --borracha-soft: #3A1C1B;
+      --sucesso: #6BD79A;
+      --sucesso-soft: #12301F;
+      --code-bg: #060A14;
+      --code-ink: #CBD8FF;
+      --card-bg: #161D2E;
+      --shadow: 0 1px 0 rgba(0, 0, 0, 0.4), 0 8px 24px -16px rgba(0, 0, 0, 0.6);
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --paper: #10151F;
+    --paper-line: #232C40;
+    --ink: #E7ECF7;
+    --ink-soft: #AEB9D6;
+    --ink-faint: #7C87A8;
+    --capa: #8CA2FF;
+    --capa-soft: #1B2547;
+    --marcador: #FFD873;
+    --marcador-soft: #33290F;
+    --borracha: #FF8A7A;
+    --borracha-soft: #3A1C1B;
+    --sucesso: #6BD79A;
+    --sucesso-soft: #12301F;
+    --code-bg: #060A14;
+    --code-ink: #CBD8FF;
+    --card-bg: #161D2E;
+    --shadow: 0 1px 0 rgba(0, 0, 0, 0.4), 0 8px 24px -16px rgba(0, 0, 0, 0.6);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .folha {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 3.5rem 2rem 6rem;
+    position: relative;
+  }
+
+  /* Margem de caderno, só em telas largas */
+  .folha::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--borracha);
+    opacity: 0.35;
+  }
+  @media (min-width: 900px) {
+    .folha { padding-left: 4.5rem; }
+    .folha::before { left: 2.75rem; }
+    .furos {
+      position: absolute;
+      left: 0.9rem;
+      top: 3.5rem;
+      bottom: 3.5rem;
+      width: 0.6rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .furos span {
+      width: 0.6rem;
+      height: 0.6rem;
+      border-radius: 50%;
+      background: var(--paper-line);
+      box-shadow: inset 0 0 0 1px var(--ink-faint);
+    }
+  }
+  @media (max-width: 899px) {
+    .furos { display: none; }
+    .folha::before { display: none; }
+  }
+
+  header.capa {
+    margin-bottom: 3rem;
+  }
+  .eyebrow {
+    display: inline-block;
+    font-family: ui-monospace, Consolas, "SFMono-Regular", monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--capa);
+    background: var(--capa-soft);
+    padding: 0.3rem 0.6rem;
+    border-radius: 4px;
+    margin-bottom: 1rem;
+  }
+  h1 {
+    font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+    font-size: clamp(2.1rem, 4.5vw, 2.9rem);
+    line-height: 1.12;
+    margin: 0 0 0.7rem;
+    color: var(--ink);
+    text-wrap: balance;
+    font-weight: 700;
+  }
+  .subtitulo {
+    font-size: 1.05rem;
+    color: var(--ink-soft);
+    max-width: 54ch;
+    margin: 0;
+  }
+
+  section.parte {
+    margin: 3.2rem 0;
+  }
+  .titulo-parte {
+    display: flex;
+    align-items: baseline;
+    gap: 0.65rem;
+    margin-bottom: 1.4rem;
+  }
+  .tag-parte {
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 0.68rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--card-bg);
+    background: var(--capa);
+    padding: 0.22rem 0.55rem;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  h2 {
+    font-family: Georgia, "Iowan Old Style", serif;
+    font-size: 1.5rem;
+    margin: 0;
+    color: var(--ink);
+    text-wrap: balance;
+  }
+  .intro-parte {
+    color: var(--ink-soft);
+    margin: 0 0 1.6rem;
+    max-width: 60ch;
+  }
+
+  .passo {
+    display: grid;
+    grid-template-columns: 2.75rem 1fr;
+    gap: 1rem;
+    padding: 1.3rem 0;
+    border-top: 1px solid var(--paper-line);
+  }
+  .passo:first-of-type { border-top: none; }
+  .numero {
+    font-family: Georgia, serif;
+    font-size: 1.7rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--capa);
+    line-height: 1.4;
+  }
+  .passo h3 {
+    margin: 0 0 0.35rem;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .passo p {
+    margin: 0 0 0.6rem;
+    color: var(--ink-soft);
+  }
+  .passo p:last-child { margin-bottom: 0; }
+
+  code.linha {
+    display: block;
+    font-family: ui-monospace, Consolas, "SFMono-Regular", monospace;
+    font-size: 0.88rem;
+    background: var(--code-bg);
+    color: var(--code-ink);
+    padding: 0.75rem 0.95rem;
+    border-radius: 8px;
+    margin: 0.6rem 0;
+    overflow-x: auto;
+    box-shadow: var(--shadow);
+  }
+  code.inline {
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 0.87em;
+    background: var(--capa-soft);
+    color: var(--capa);
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+  }
+
+  .caixa {
+    border-radius: 10px;
+    padding: 0.9rem 1.1rem;
+    margin: 0.7rem 0;
+    font-size: 0.95rem;
+  }
+  .caixa .rotulo {
+    display: block;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 0.68rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 0.3rem;
+    font-weight: 700;
+  }
+  .caixa.dica { background: var(--marcador-soft); border-left: 3px solid var(--marcador); }
+  .caixa.dica .rotulo { color: color-mix(in srgb, var(--marcador) 65%, var(--ink)); }
+  .caixa.cuidado { background: var(--borracha-soft); border-left: 3px solid var(--borracha); }
+  .caixa.cuidado .rotulo { color: var(--borracha); }
+  .caixa.pronto { background: var(--sucesso-soft); border-left: 3px solid var(--sucesso); }
+  .caixa.pronto .rotulo { color: var(--sucesso); }
+  .caixa p { margin: 0; color: var(--ink); }
+
+  .cartao-config {
+    background: var(--card-bg);
+    border: 1px solid var(--paper-line);
+    border-radius: 12px;
+    padding: 1.1rem 1.3rem;
+    box-shadow: var(--shadow);
+    margin: 0.6rem 0 0.2rem;
+  }
+  .cartao-config dl {
+    margin: 0;
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.5rem 1rem;
+  }
+  .cartao-config dt {
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 0.85rem;
+    color: var(--capa);
+    white-space: nowrap;
+  }
+  .cartao-config dd {
+    margin: 0;
+    color: var(--ink-soft);
+    font-size: 0.9rem;
+  }
+
+  .perguntas {
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+  }
+  .pergunta {
+    background: var(--card-bg);
+    border: 1px solid var(--paper-line);
+    border-radius: 10px;
+    padding: 1rem 1.2rem;
+  }
+  .pergunta p.q {
+    margin: 0 0 0.35rem;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .pergunta p.a {
+    margin: 0;
+    color: var(--ink-soft);
+  }
+
+  footer.rodape {
+    margin-top: 3.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px dashed var(--paper-line);
+    color: var(--ink-faint);
+    font-size: 0.85rem;
+  }
+
+  ::selection { background: var(--marcador); color: var(--ink); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .passo, .caixa, .pergunta { transition: transform 0.15s ease; }
+  }
+</style>
+
+<div class="furos"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+
+<div class="folha">
+
+  <header class="capa">
+    <span class="eyebrow">sistema de cadastro &middot; guia rapidinho</span>
+    <h1>Colocando os alunos no sistema</h1>
+    <p class="subtitulo">
+      Passo a passo bem simples, do jeitinho que você faz sempre: pegar a planilha
+      dos alunos e colocar todo mundo dentro da Ludos. Sem pressa, um passo de cada vez.
+    </p>
+  </header>
+
+  <section class="parte">
+    <div class="titulo-parte">
+      <span class="tag-parte">antes de começar</span>
+      <h2>O que você precisa ter em mãos</h2>
+    </div>
+    <p class="intro-parte">Só duas coisas, nada mais que isso:</p>
+
+    <div class="passo">
+      <div class="numero">1</div>
+      <div>
+        <h3>A planilha dos alunos</h3>
+        <p>O Excel de sempre, com o nome de cada aluno, a turma e a escola dele.</p>
+      </div>
+    </div>
+    <div class="passo">
+      <div class="numero">2</div>
+      <div>
+        <h3>O computador com o programa já pronto</h3>
+        <p>Isso já está instalado. Você não precisa mexer em nada disso hoje.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="parte">
+    <div class="titulo-parte">
+      <span class="tag-parte">passo 1</span>
+      <h2>Coloque a planilha na pasta certa</h2>
+    </div>
+    <div class="passo">
+      <div class="numero">1</div>
+      <div>
+        <h3>Copie o arquivo Excel</h3>
+        <p>
+          Arraste o arquivo da planilha (o <code class="inline">.xlsx</code>) para dentro da
+          pasta <code class="inline">sistema_cadastro</code> &mdash; é a pasta onde mora o programa.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="parte">
+    <div class="titulo-parte">
+      <span class="tag-parte">passo 2</span>
+      <h2>Diga pro programa qual é a turma de hoje</h2>
+    </div>
+    <p class="intro-parte">
+      Abra o arquivo <code class="inline">importar_planilha.py</code> e mude só estas
+      linhas, lá no topo. É como preencher uma etiqueta &mdash; o resto do arquivo
+      você nunca precisa tocar.
+    </p>
+
+    <div class="cartao-config">
+      <dl>
+        <dt>NOME_BASE</dt>
+        <dd>o nome do arquivo da planilha (sem o <code class="inline">.xlsx</code> no final)</dd>
+        <dt>CODIGOS_POR_TURMA</dt>
+        <dd>o código de cada turma na Ludos</dd>
+        <dt>GESTORES_POR_TURMA</dt>
+        <dd>o e-mail do professor(a) de cada turma</dd>
+        <dt>CONTEXTO</dt>
+        <dd>se é SEEDF ou CVP &mdash; escolha um só por vez</dd>
+      </dl>
+    </div>
+
+    <div class="caixa dica">
+      <span class="rotulo">dica</span>
+      <p>
+        Se a planilha tiver alunos de mais de uma turma, não precisa fazer nada extra
+        &mdash; o programa já separa cada aluno na turma certa sozinho. Só junte
+        todo mundo numa planilha só, da escola inteira, se quiser.
+      </p>
+    </div>
+    <div class="caixa cuidado">
+      <span class="rotulo">cuidado</span>
+      <p>
+        CONTEXTO é só um por vez: SEEDF ou CVP. Se a escola tiver os dois tipos de
+        turma, faça essa página duas vezes &mdash; uma pra cada.
+      </p>
+    </div>
+
+    <div class="caixa dica">
+      <span class="rotulo">o login sai diferente pra cada um</span>
+      <p>
+        Pra <strong>SEEDF</strong>, o login usa Regional+Escola+Turma+nome do aluno
+        (ex.: <code class="inline">01INCRA08KJOAOSANTOS</code>) &mdash; a planilha
+        precisa ter as colunas Regional, Escola e Turma, do jeito de sempre.<br><br>
+        Pra <strong>CVP</strong>, o login usa a data de nascimento do aluno
+        (ex.: <code class="inline">cvp100200.joao.silva</code>) &mdash; a planilha
+        precisa ter uma coluna de <strong>Data de Nascimento</strong> em vez de
+        Regional/Escola. Em ambos os casos, o programa monta o login sozinho.
+      </p>
+    </div>
+  </section>
+
+  <section class="parte">
+    <div class="titulo-parte">
+      <span class="tag-parte">passo 3</span>
+      <h2>Faça um teste, sem enviar nada de verdade</h2>
+    </div>
+    <div class="passo">
+      <div class="numero">1</div>
+      <div>
+        <h3>Deixe assim: SOMENTE_SIMULAR = True</h3>
+        <p>Essa linha já vem assim por padrão &mdash; é o modo "só olhando", ninguém recebe nada ainda.</p>
+      </div>
+    </div>
+    <div class="passo">
+      <div class="numero">2</div>
+      <div>
+        <h3>Rode o programa</h3>
+        <code class="linha">python importar_planilha.py</code>
+        <p>Aparece na tela quantos alunos foram encontrados e se algum aviso apareceu.</p>
+      </div>
+    </div>
+    <div class="caixa pronto">
+      <span class="rotulo">tudo bem se aparecer aviso</span>
+      <p>
+        Se aparecer um aviso de "turma sem código" ou "turma sem gestor", é só voltar
+        no passo 2 e completar aquela turma que faltou. Nada foi enviado, então não
+        tem problema nenhum errar aqui.
+      </p>
+    </div>
+  </section>
+
+  <section class="parte">
+    <div class="titulo-parte">
+      <span class="tag-parte">passo 4</span>
+      <h2>Agora sim, envie de verdade</h2>
+    </div>
+    <div class="passo">
+      <div class="numero">1</div>
+      <div>
+        <h3>Troque para SOMENTE_SIMULAR = False</h3>
+        <p>Volte no arquivo e mude só essa palavra: de <code class="inline">True</code> para <code class="inline">False</code>.</p>
+      </div>
+    </div>
+    <div class="passo">
+      <div class="numero">2</div>
+      <div>
+        <h3>Rode de novo, o mesmo comando</h3>
+        <code class="linha">python importar_planilha.py</code>
+        <p>Agora os alunos vão de verdade para a Ludos. Pode demorar um pouquinho se forem muitos.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="parte">
+    <div class="titulo-parte">
+      <span class="tag-parte">passo 5</span>
+      <h2>Confira se deu tudo certo</h2>
+    </div>
+    <p class="intro-parte">No final, aparece um resumo na tela. Ele conta pra você:</p>
+    <div class="passo">
+      <div class="numero">&check;</div>
+      <div><h3>Quantos alunos foram criados</h3><p>Alunos novinhos na Ludos.</p></div>
+    </div>
+    <div class="passo">
+      <div class="numero">&check;</div>
+      <div><h3>Quantos já existiam e foram encaixados na turma nova</h3><p>Alunos que já tinham conta, agora vinculados certinho.</p></div>
+    </div>
+    <div class="passo">
+      <div class="numero">&check;</div>
+      <div><h3>Se algum aluno deu erro</h3><p>Aparece o nome de login de quem falhou, pra você conferir com calma.</p></div>
+    </div>
+  </section>
+
+  <section class="parte">
+    <div class="titulo-parte">
+      <span class="tag-parte">perguntinhas rápidas</span>
+      <h2>Dúvidas que sempre aparecem</h2>
+    </div>
+    <div class="perguntas">
+      <div class="pergunta">
+        <p class="q">Posso rodar a mesma planilha de novo, sem querer?</p>
+        <p class="a">Pode sim! O programa lembra quem já foi importado e pula essas linhas sozinho.</p>
+      </div>
+      <div class="pergunta">
+        <p class="q">Preciso separar a planilha por turma?</p>
+        <p class="a">Não. Pode ser a escola inteira, com várias turmas juntas, numa planilha só.</p>
+      </div>
+      <div class="pergunta">
+        <p class="q">E se forem mais de 500 alunos?</p>
+        <p class="a">Não precisa fazer nada diferente &mdash; o programa divide sozinho em grupos de 500 por trás dos panos.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="rodape">
+    Sistema de Cadastro &middot; guia de uso do <code class="inline">importar_planilha.py</code>
+  </footer>
+
+</div>

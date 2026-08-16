@@ -42,6 +42,7 @@ from app.services.usuario_integracao_service import UsuarioIntegracaoService
 from gerador_login import (
     find_column,
     gerar_logins,
+    gerar_logins_cvp,
     load_excel_with_detected_header,
     normalize_token,
 )
@@ -60,10 +61,11 @@ EMAIL_PADRAO = "seu_email@exemplo.com"
 SIGLA_ESCOLA_OVERRIDE = ""
 
 # Nomes possiveis de coluna na planilha de origem
-COL_REGIONAL_OPCOES = ["Regional"]
-COL_ESCOLA_OPCOES = ["Codigo Escola", "Nome da Escola", "Sigla da Escola", "Escola"]
+COL_REGIONAL_OPCOES = ["Regional"]  # so usado para CONTEXTO = SEEDF
+COL_ESCOLA_OPCOES = ["Codigo Escola", "Nome da Escola", "Sigla da Escola", "Escola"]  # so SEEDF
 COL_TURMA_OPCOES = ["Turma"]
 COL_NOME_OPCOES = ["Nome completo do(a) aluno(a)", "Nome completo do aluno"]
+COL_NASCIMENTO_OPCOES = ["Data de Nascimento", "Data Nascimento", "Nascimento", "Data Nasc"]  # so CVP
 
 # Codigo de turma na plataforma
 CODIGOS_POR_TURMA = {
@@ -219,15 +221,19 @@ async def main() -> None:
     df = load_excel_with_detected_header(ARQ_ORIGEM)
     print(f"[OK] {len(df)} linhas carregadas.")
 
-    regional_col = find_column(df, COL_REGIONAL_OPCOES)
-    escola_col = find_column(df, COL_ESCOLA_OPCOES)
     turma_col = find_column(df, COL_TURMA_OPCOES)
     nome_col = find_column(df, COL_NOME_OPCOES)
 
     print("[INFO] Gerando/validando logins...")
-    df, login_col = gerar_logins(
-        df, regional_col, escola_col, turma_col, nome_col, sigla_escola_override=SIGLA_ESCOLA_OVERRIDE,
-    )
+    if CONTEXTO == ContextoInstitucional.SEEDF:
+        regional_col = find_column(df, COL_REGIONAL_OPCOES)
+        escola_col = find_column(df, COL_ESCOLA_OPCOES)
+        df, login_col = gerar_logins(
+            df, regional_col, escola_col, turma_col, nome_col, sigla_escola_override=SIGLA_ESCOLA_OVERRIDE,
+        )
+    else:  # CVP -- formato cvpDDMMAA.primeironome.ultimosobrenome, a partir da data de nascimento
+        nascimento_col = find_column(df, COL_NASCIMENTO_OPCOES)
+        df, login_col = gerar_logins_cvp(df, nascimento_col, nome_col)
 
     print(f"[INFO] Salvando arquivo com logins (auditoria): {ARQ_COM_LOGINS.name}")
     df.to_excel(ARQ_COM_LOGINS, index=False)

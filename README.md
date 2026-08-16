@@ -89,6 +89,23 @@ app/
 └── api/                                   # FastAPI: main.py, routers/usuarios.py
 ```
 
+### Formato do login (por contexto)
+
+`gerador_login.py` gera o login automaticamente, e o formato depende do `CONTEXTO`:
+
+- **SEEDF**: `Regional+Escola+Turma+PrimeiroNome+ÚltimoSobrenome`, maiúsculo,
+  sem separador (ex.: `01INCRA08KJOAOSANTOS`). Usa as colunas Regional,
+  Escola e Turma da planilha (`gerar_logins`).
+- **CVP**: `cvpDDMMAA.primeironome.ultimosobrenome`, minúsculo, separado
+  por ponto (ex.: `cvp100200.joao.silva`), a partir da **data de
+  nascimento** do aluno (`gerar_logins_cvp`) — a planilha precisa ter uma
+  coluna de nascimento (`COL_NASCIMENTO_OPCOES` em `importar_planilha.py`),
+  não usa Regional/Escola.
+
+Os dois formatos têm o mesmo fallback em caso de login duplicado: tenta o
+penúltimo sobrenome, depois o nome completo limpo, e só por último
+acrescenta um número.
+
 ### Importação em lote por planilha (`importar_planilha.py`)
 
 Ponte entre o fluxo antigo (Excel) e o banco: lê a planilha, gera login

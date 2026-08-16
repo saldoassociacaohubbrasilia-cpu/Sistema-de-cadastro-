@@ -17,6 +17,7 @@ Pode ser usado de duas formas:
 
 from __future__ import annotations
 
+import datetime
 import re
 import unicodedata
 from pathlib import Path
@@ -208,6 +209,105 @@ def fill_missing_logins(
         used_logins.add(login)
 
 
+# =========================
+# LOGIN NO FORMATO CVP (cvpDDMMAA.primeironome.ultimosobrenome)
+# =========================
+def formatar_data_nascimento(valor: object) -> str:
+    """
+    Formata uma data de nascimento como DDMMAA (6 dígitos) -- usado no
+    login do CVP (ex.: 10/02/2000 -> "100200"). Aceita tanto uma data já
+    reconhecida pelo pandas/Excel (célula de data, que vira datetime)
+    quanto texto no formato DD/MM/AAAA, DD-MM-AAAA ou já DDMMAA.
+    """
+    if isinstance(valor, datetime.date):
+        return valor.strftime("%d%m%y")
+
+    numeros = re.sub(r"[^0-9]", "", str(valor))
+
+    if len(numeros) == 8:  # DDMMAAAA -> DDMM + 2 últimos dígitos do ano
+        return numeros[:4] + numeros[-2:]
+    if len(numeros) == 6:  # já está em DDMMAA
+        return numeros
+
+    raise ValueError(
+        f"Não consegui reconhecer a data de nascimento: {valor!r} -- "
+        "use o formato DD/MM/AAAA na planilha."
+    )
+
+
+def build_login_candidates_cvp(row: pd.Series, nascimento_col: str, nome_col: str) -> list[str]:
+    """
+    Monta os candidatos de login no formato do CVP:
+    cvp{DDMMAA}.{primeiro_nome}.{ultimo_sobrenome} (ex.: cvp100200.joao.silva),
+    com o mesmo fallback de duplicidade do SEEDF (penúltimo sobrenome ->
+    nome completo limpo), só que em minúsculo e separado por ponto.
+    """
+    nascimento = formatar_data_nascimento(row.get(nascimento_col, ""))
+    name_parts = clean_student_name(row.get(nome_col, ""))
+
+    if not name_parts:
+        return [f"cvp{nascimento}"]
+
+    primeiro_nome = name_parts[0].lower()
+    ultimo_sobrenome = name_parts[-1].lower()
+    candidates = [f"cvp{nascimento}.{primeiro_nome}.{ultimo_sobrenome}"]
+
+    if len(name_parts) >= 3:
+        penultimo_sobrenome = name_parts[-2].lower()
+        candidates.append(f"cvp{nascimento}.{primeiro_nome}.{penultimo_sobrenome}")
+
+    nome_completo = "".join(name_parts).lower()
+    candidates.append(f"cvp{nascimento}.{primeiro_nome}.{nome_completo}")
+
+    return list(dict.fromkeys(candidates))
+
+
+def generate_unique_login_cvp(
+    row: pd.Series,
+    nascimento_col: str,
+    nome_col: str,
+    used_logins: set[str],
+) -> str:
+    candidates = build_login_candidates_cvp(row, nascimento_col, nome_col)
+    aluno = str(row.get(nome_col, "")).strip()
+
+    for index, candidate in enumerate(candidates):
+        if candidate not in used_logins:
+            if index == 1:
+                print(f"[INFO] Duplicidade resolvida com penultimo sobrenome: {aluno} -> {candidate}")
+            elif index >= 2:
+                print(f"[INFO] Duplicidade resolvida com nome completo: {aluno} -> {candidate}")
+            return candidate
+
+    base_candidate = candidates[-1]
+    suffix = 2
+    while f"{base_candidate}{suffix}" in used_logins:
+        suffix += 1
+
+    unique_candidate = f"{base_candidate}{suffix}"
+    print(f"[INFO] Duplicidade persistente resolvida com numeracao: {aluno} -> {unique_candidate}")
+    return unique_candidate
+
+
+def fill_missing_logins_cvp(
+    df: pd.DataFrame,
+    login_col: str,
+    mask_sem_login: pd.Series,
+    nascimento_col: str,
+    nome_col: str,
+) -> None:
+    used_logins = {
+        str(login).strip()
+        for login in df.loc[~mask_sem_login, login_col]
+        if not is_empty_value(login)
+    }
+
+    for index in df.index[mask_sem_login]:
+        login = generate_unique_login_cvp(df.loc[index], nascimento_col, nome_col, used_logins)
+        df.at[index, login_col] = login
+        used_logins.add(login)
+
+
 def ensure_login_column_as_text(df: pd.DataFrame, login_col: str) -> None:
     df[login_col] = df[login_col].where(~df[login_col].isna(), "")
     df[login_col] = df[login_col].astype("string")
@@ -267,6 +367,44 @@ def gerar_logins(
     fill_missing_logins(
         df, login_col, mask_sem_login, regional_col, escola_col, turma_col, nome_col, sigla_escola_override,
     )
+
+    report_duplicate_logins(df, login_col)
+    return df, login_col
+
+
+def gerar_logins_cvp(
+    df: pd.DataFrame,
+    nascimento_col: str,
+    nome_col: str,
+    login_col: Optional[str] = None,
+) -> tuple[pd.DataFrame, str]:
+    """
+    Mesmo papel de gerar_logins(), mas no formato do CVP:
+    cvp{DDMMAA}.{primeiro_nome}.{ultimo_sobrenome} (ex.: cvp100200.joao.silva),
+    a partir da data de nascimento em vez de Regional+Escola+Turma.
+
+    Retorna (df_atualizado, nome_da_coluna_de_login).
+    """
+    df = df.copy()
+    df[nome_col] = df[nome_col].apply(strip_leading_enumeration)
+
+    if login_col is None:
+        login_col_existente = find_existing_login_column(df)
+        if login_col_existente is None:
+            print("[INFO] Nenhuma coluna de login encontrada. Sera criada a coluna 'login'.")
+            df["login"] = pd.Series("", index=df.index, dtype="string")
+            login_col = "login"
+        else:
+            print(f"[INFO] Coluna de login existente encontrada: {login_col_existente}")
+            login_col = login_col_existente
+
+    ensure_login_column_as_text(df, login_col)
+
+    mask_sem_login = df[login_col].apply(is_empty_value)
+    print(f"[INFO] Linhas sem login: {mask_sem_login.sum()}")
+    print(f"[INFO] Linhas com login ja preenchido: {(~mask_sem_login).sum()}")
+
+    fill_missing_logins_cvp(df, login_col, mask_sem_login, nascimento_col, nome_col)
 
     report_duplicate_logins(df, login_col)
     return df, login_col
