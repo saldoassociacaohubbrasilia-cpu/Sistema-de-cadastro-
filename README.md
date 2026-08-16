@@ -128,6 +128,13 @@ uvicorn app.api.main:app --reload
 pytest -v      # inclui tests/test_usuario_integracao_service.py (sem rede nem banco)
 ```
 
+### Contratos confirmados na documentação oficial (saldo.ludos.pro/doc)
+
+`/player/create`, `/player/add-player-group` e `/player/assign-players-manager`
+já foram conferidos campo a campo contra a documentação real da Ludos e
+batem com o que está implementado em `app/integrations/ludos/`. Só
+`/group/unassign-players-manager` segue sem uso (contrato não conferido).
+
 ### Contrato de `/player/add-player-group` (confirmado na documentação oficial)
 
 O payload correto, confirmado em saldo.ludos.pro/doc, é
